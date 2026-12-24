@@ -17,7 +17,8 @@
     "Easy Building: big builds, digs, copies, cuts and pastes no longer freeze the server: the blocks are read and written a few at a time, and an undo while a build is still going stops it.",
     "Weather and sky effects cost phones and the server much less: the little rainbow over a pot of gold, the tornado funnel, a NOS boost and claim and zone outlines send far fewer particles, and players can lower a tornado's funnel density for their own screen in /realm:prefs.",
     "Minimap radar: with players moving it costs the server about a third of what it did (about 4 ms a tick instead of 11 to 14), and with 10 players the land under the radar fills in far faster.",
-    "Opening /realm:prefs or /realm:config no longer stalls the server for a moment (each pack builds its part of the menu without repeated work), /realm:help opens at once, and the packs stop asking each other which packs are installed every few minutes."
+    "Opening /realm:prefs or /realm:config no longer stalls the server for a moment (each pack builds its part of the menu without repeated work), /realm:help opens at once, and the packs stop asking each other which packs are installed every few minutes.",
+    "Deck of Many Things: its test command (/scriptevent realm:domt_test) checks each card right away and then every tick, so The Kick and Topsy Turvy no longer show as failed when the test player recovers within a few ticks."
   ],
   "resourceNotes": [
     "Side HUD: the right-side boxes start right under the compass when the Minimap radar is hidden, so they show on short phone screens.",
@@ -198,8 +199,8 @@
       "notes": "Its part of the Realm Settings menus (/realm:prefs, /realm:config) is built without repeated work, so opening them no longer stalls the server."
     },
     "domt_bp": {
-      "version": "1.1.20",
-      "notes": "Safe zones: its list is sent only when it changes, and split into messages without repeated work; and its part of the Realm Settings menus (/realm:prefs, /realm:config) is built without repeated work, so opening them no longer stalls the server."
+      "version": "1.1.21",
+      "notes": "Deck of Many Things: its test command (/scriptevent realm:domt_test) checks each card right away and then every tick, so The Kick and Topsy Turvy no longer show as failed when the test player recovers within a few ticks."
     },
     "durability_bp": {
       "version": "1.2.16",
