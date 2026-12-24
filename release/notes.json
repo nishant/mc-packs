@@ -18,7 +18,8 @@
     "Weather and sky effects cost phones and the server much less: the little rainbow over a pot of gold, the tornado funnel, a NOS boost and claim and zone outlines send far fewer particles, and players can lower a tornado's funnel density for their own screen in /realm:prefs.",
     "Minimap radar: with players moving it costs the server about a third of what it did (about 4 ms a tick instead of 11 to 14), and with 10 players the land under the radar fills in far faster.",
     "Opening /realm:prefs or /realm:config no longer stalls the server for a moment (each pack builds its part of the menu without repeated work), /realm:help opens at once, and the packs stop asking each other which packs are installed every few minutes.",
-    "Deck of Many Things: its test command (/scriptevent realm:domt_test) checks each card right away and then every tick, so The Kick and Topsy Turvy no longer show as failed when the test player recovers within a few ticks."
+    "Deck of Many Things: its test command (/scriptevent realm:domt_test) checks each card right away and then every tick, so The Kick and Topsy Turvy no longer show as failed when the test player recovers within a few ticks.",
+    "Deck of Many Things: Topsy Turvy run by the test command (/scriptevent realm:domt_test) turns the player once at the start instead of twice, which could add up to almost no turn."
   ],
   "resourceNotes": [
     "Side HUD: the right-side boxes start right under the compass when the Minimap radar is hidden, so they show on short phone screens.",
@@ -199,8 +200,8 @@
       "notes": "Its part of the Realm Settings menus (/realm:prefs, /realm:config) is built without repeated work, so opening them no longer stalls the server."
     },
     "domt_bp": {
-      "version": "1.1.21",
-      "notes": "Deck of Many Things: its test command (/scriptevent realm:domt_test) checks each card right away and then every tick, so The Kick and Topsy Turvy no longer show as failed when the test player recovers within a few ticks."
+      "version": "1.1.22",
+      "notes": "Deck of Many Things: Topsy Turvy run by the test command (/scriptevent realm:domt_test) turns the player once at the start instead of twice, which could add up to almost no turn."
     },
     "durability_bp": {
       "version": "1.2.16",
