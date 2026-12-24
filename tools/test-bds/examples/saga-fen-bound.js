@@ -27,11 +27,16 @@ export default async function (t) {
   }
   const choose = (p, key) => sys.sendScriptEvent("realm:npc_choose", JSON.stringify({ pack: "saga_bp", player: p.id, key }));
   const debug = (p, msg) => sys.sendScriptEvent("realm:saga_debug", JSON.stringify({ player: p.name, ...msg }));
-  /** Pages one at a time: answers Next until the last page, then `last` (a label or a function of the form). Returns every form seen. */
-  async function pages(p, last, timeout = 300) {
+  /**
+   * Pages one at a time: answers Next until the last page, then `last` (a label or a function of the form). Returns
+   * every form seen. `since`: the first page may already be open (shown at or after that tick).
+   */
+  async function pages(p, last, timeout = 300, since = undefined) {
     const seen = [];
     for (;;) {
-      const f = await t.waitForm(p, { timeout });
+      // t.waitForm sees only forms shown from now on; an open one from `since` is taken first.
+      const open = !seen.length && since !== undefined ? t.forms(p).find((x) => x.tick >= since && !x.answered) : undefined;
+      const f = open ?? (await t.waitForm(p, { timeout }));
       seen.push(f);
       if (f.buttons.some((b) => /^next$/i.test(b))) {
         f.answer("Next");
@@ -65,11 +70,13 @@ export default async function (t) {
   // The objectives are in order: the lantern, the call at the Fen after dark, and only then Vesna rises and talks.
   p.giveItem(new t.mc.ItemStack("minecraft:soul_lantern", 1), true);
   await t.waitMessage(p, /soul lantern to call her with: done/i, { timeout: 100 });
+  const night = t.tick;
   t.server("/time set 14000");
-  await t.waitMessage(p, /Call Vesna's name over the water at Hollow Fen after dark: done/i, { timeout: 1400 });
+  await t.waitMessage(p, /Call Vesna's name over the water at Hollow Fen after dark: done/i, { since: night, timeout: 1400 });
 
-  // Vesna rises after the call and talks; pick the mercy choice.
-  seen = await pages(p, (f) => f.buttons.find((b) => /loosen/i.test(b)) ?? 0, 600);
+  // Vesna rises after the call and talks; pick the mercy choice. Her first page opens in the tick of the "done"
+  // message above, often before this line runs: take it if it is already open (since), instead of waiting for a next one.
+  seen = await pages(p, (f) => f.buttons.find((b) => /loosen/i.test(b)) ?? 0, 600, night);
   t.check(bodies(seen).includes("You called. I came."), "Vesna's first page");
   t.check(seen[seen.length - 1].buttons.length === 2, `two choices: ${seen[seen.length - 1].buttons}`);
   await pages(p, "OK");
