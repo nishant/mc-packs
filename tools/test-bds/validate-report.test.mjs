@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { missingJobs, phaseTable, profileDetails, rssSummary, scenarioPerfTables, suiteSummary } from "./validate-report.mjs";
+import { missingJobs, pairRed, phaseTable, profileDetails, rssSummary, scenarioPerfTables, suiteSummary } from "./validate-report.mjs";
 import { scenarioPerf } from "./lib/profile-report.mjs";
 
 test("rssSummary reads start, 10 minutes, end, max and growth in MB", () => {
@@ -200,4 +200,13 @@ test("the history keeps A/A spreads and pins the drift baseline once; drift is f
   assert.match(t, /\| bundle-40\/40 \| whole bundle \| 2\.000 \| 2\.400 \| \+20% \| beyond A\/A \|/);
   assert.match(t, /\| bundle-40\/40 \| map_bp \| 0\.500 \| 0\.520 \| \+4% \| +\|/,"0.02 ms is inside the 0.04 ms A/A pack spread");
   assert.equal(nextHistory(aa, { aa: false, pin: true, sha: "c", run: "", spreads: {}, heads: later }).baseline.sha, "c", "--pin re-pins");
+});
+
+test("a pair's regression is red unless the base is the head or both trees run the same packs; a failed soak always is", () => {
+  assert.equal(pairRed({ status: "regression" }, {}), true);
+  assert.equal(pairRed({ status: "regression" }, { aa: true }), false);
+  assert.equal(pairRed({ status: "regression" }, { samePacks: true }), false, "a dependency bump such as @nish/ui");
+  assert.equal(pairRed({ status: "ok" }, {}), false);
+  assert.equal(pairRed({ status: "invalid" }, { samePacks: true }), true);
+  assert.equal(pairRed({ status: "failed" }, { aa: true, samePacks: true }), true);
 });

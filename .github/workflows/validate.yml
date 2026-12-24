@@ -28,7 +28,8 @@
 # baseline run (the first report with none, or a dispatch with `pin`).
 # Then one report: a job summary and an issue labeled perf-report with every table, and the scenario seconds cached
 # for pr-tests.yml's shards. Budgets are reported, not enforced here: the run is red only for a failed scenario or a
-# same-runner regression (tools/test-bds/perf-compare.mjs). Fixes go on a perf branch and ship as a later release.
+# same-runner regression (tools/test-bds/perf-compare.mjs), and a regression is not red when packs/, tools/ and types/
+# match the base (an @nish/ui bump: the same code on both sides). Fixes go on a perf branch and ship as a later release.
 name: validate
 on:
   push:
@@ -82,6 +83,7 @@ jobs:
       reuse: ${{ steps.plan.outputs.reuse }}
       skip: ${{ steps.plan.outputs.skip }}
       aa: ${{ steps.plan.outputs.aa }}
+      same: ${{ steps.plan.outputs.same }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -135,6 +137,10 @@ jobs:
           fi
           # An A/A run: the base is the head (the weekly run, or a dispatch whose base resolves to it). Only the pairs run.
           if [ -z "$NIGHTLY" ] && [ "$base" = "$(git rev-parse HEAD)" ]; then aa=true; echo "A/A run: the base is the head"; fi
+          # Same packs: packs/, tools/ and types/ match (an @nish/ui bump, docs, a workflow), and both sides share this
+          # commit's node_modules, so the pairs measure identical code and a regression is noise, not red. The suite runs.
+          same=""
+          if [ -z "$NIGHTLY" ] && [ -z "$aa" ] && git diff --quiet "$base" HEAD -- packs tools types; then same=true; echo "same packs: packs/, tools/ and types/ match the base"; fi
           span=$(git rev-list --first-parent --count "$base..HEAD" 2>/dev/null || echo "")
           echo "base $base ($from), $span commit(s) on the first-parent line"
           node tools/test-bds/affected.mjs --all --shards 8 --times suite-times.json > plan.json
@@ -171,6 +177,7 @@ jobs:
             echo "reuse=$reuse"
             echo "skip=$skip"
             echo "aa=$aa"
+            echo "same=$same"
           } >> "$GITHUB_OUTPUT"
 
   validate:
@@ -350,13 +357,14 @@ jobs:
         id: report
         env:
           AA: ${{ needs.plan.outputs.aa == 'true' && '--aa' || '' }}
+          SAME: ${{ needs.plan.outputs.same == 'true' && '--same-packs' || '' }}
           PIN: ${{ inputs.pin && '--pin' || '' }}
           BASE_SHA: ${{ needs.plan.outputs.base }}
           BASE_FROM: ${{ needs.plan.outputs.from }}
           SPAN: ${{ needs.plan.outputs.span }}
           MATRIX: ${{ needs.plan.outputs.matrix }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: node tools/test-bds/validate-report.mjs --dir "$RUNNER_TEMP/results" --base "$BASE_SHA" --base-from "$BASE_FROM" --span "$SPAN" --head "$GITHUB_SHA" --run "$RUN_URL" --matrix "$MATRIX" --out report.md --times suite-times.json --history perf-history.json $AA $PIN
+        run: node tools/test-bds/validate-report.mjs --dir "$RUNNER_TEMP/results" --base "$BASE_SHA" --base-from "$BASE_FROM" --span "$SPAN" --head "$GITHUB_SHA" --run "$RUN_URL" --matrix "$MATRIX" --out report.md --times suite-times.json --history perf-history.json $AA $SAME $PIN
       - name: Keep the A/A spreads and the drift baseline
         if: always() && hashFiles('perf-history.json') != ''
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
