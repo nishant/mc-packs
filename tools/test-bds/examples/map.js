@@ -453,7 +453,12 @@ export default async function (t) {
   const fairPasses = (cost, label) => {
     const budget = cost.passes * cost.passInterval * cost.passPerTick;
     t.log(`${label}: ${cost.players} player passes over ${cost.passes} passes, ${cost.ms} of ${budget.toFixed(1)} ms of pass budget, ${cost.passFewest} to ${cost.passMost} passes a player`);
-    t.check(cost.players >= cost.passes * (crowd.length - 1) || cost.ms >= budget * 0.8, `${label}: every player passed each interval, or the pass budget spent`);
+    // The budget saves at most 20 ticks of its share (map_bp: max = 4 ms x level, perTick = 0.2 ms x level) and keeps a
+    // debt of the same size, so a window can start that far in debt and end with that much saved: the scheduler that
+    // skips players only at a balance of 0 can have spent as little as budget - 2 x max (40 of 50 ms on high), less
+    // Date.now()'s 1 ms steps. A check at 80% of the budget failed at 39 of 50 (December 2026).
+    const saved = cost.passPerTick * 20;
+    t.check(cost.players >= cost.passes * (crowd.length - 1) || cost.ms >= (budget - 2 * saved) * 0.9, `${label}: every player passed each interval, or the pass budget spent`);
     t.check(cost.passFewest >= 1 && cost.passMost - cost.passFewest <= 2, `${label}: passes even across players (${cost.passFewest} to ${cost.passMost})`);
   };
   const c = await costWindow();
