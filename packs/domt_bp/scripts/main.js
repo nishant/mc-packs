@@ -480,6 +480,7 @@ function snapshot(p) {
     at,
     dim: p.dimension.id,
     yaw: p.getRotation().y,
+    speed: Math.hypot(p.getVelocity().x, p.getVelocity().z),
     level: p.level,
     xp: p.getTotalXp(),
     crowns: crownsOf(p),
@@ -511,7 +512,8 @@ function satisfied(expect, p, a, b) {
       return arg === "any" ? fresh.length > 0 : fresh.some((e) => e.typeId === `minecraft:${arg}`);
     }
     case "move":
-      return dist > 2;
+      // A knockback counts once it is moving the player, even if it ends short against a block.
+      return dist > 2 || b.speed > 0.8;
     case "far":
       return dist > 100;
     case "dim":
@@ -579,9 +581,11 @@ async function testCard(p, card) {
     return { id: card.id, ok: false, why: `error: ${e}` };
   }
   if (result === false) return { id: card.id, ok: false, why: "fizzled (can't happen here)" };
-  let ok = false;
-  for (let t = 0; t < 40 && !ok; t++) {
-    await wait(5);
+  // Look right away, then every tick for 10 seconds: a simulated player turns its head back or
+  // stops sliding within a few ticks, so a check every 5 ticks could miss a card that worked.
+  let ok = satisfied(card.expect, p, before, snapshot(p));
+  for (let t = 0; t < 200 && !ok; t++) {
+    await wait(1);
     if (!p.isValid) return { id: card.id, ok: false, why: "player left" };
     ok = satisfied(card.expect, p, before, snapshot(p));
   }
