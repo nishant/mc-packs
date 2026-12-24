@@ -43,10 +43,12 @@ export default async function (t) {
   t.log(`at the edge for 60 s: ${during} more scans, held ${d.held}, waits ${d.waits}, scan list ${JSON.stringify(d.town.scan)}`);
   t.check(during <= 1, `no scan from nothing every 5 s (${during} in a minute; before, about 12)`);
   t.check(d.town.scan?.includes("well") && !d.town.nos?.includes("well"), "the well still waits, never no good spot");
-  // The minute's hold ran out right about now, so a scan may be running: its end sets the next hold from where Ann
-  // stands then, and a move before that end would be taken as her starting place. Wait for the scan to end and the
-  // hold to be set (a precondition, not the check below).
-  await t.waitUntil(async () => (d = await dump()).scanning !== "far" && d.held, { timeout: 1200, interval: 20, message: "the scan in progress ended and held the next one" });
+  // The minute's hold ran out just before that dump, so the scan it let go is usually still running (it reads every
+  // loaded column a few at a time: 300 to 800 ticks on a CI runner). A new scan can't start until it ends, so the 400
+  // ticks below would time its read, not the move. Wait for it to end first (a precondition, not the check below);
+  // its end may hold the next scan (then only the move lets it go within 400 ticks) or not (a hopeful spot).
+  await t.waitUntil(async () => (d = await dump()).scanning !== "far", { timeout: 2400, interval: 20, message: "the scan the minute let go ended" });
+  t.log(`before the move: ${d.scans} scans, held ${d.held}, waits ${d.waits}`);
   // 40 blocks along the edge: new ground may be loaded, so the next check scans again.
   const before = d.scans;
   p.teleport({ x: 80.5, y: -60, z: 40.5 });
