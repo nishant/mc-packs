@@ -1762,7 +1762,10 @@ export const CARDS = [
         sound(player, "random.pop", 0.6);
       };
       spin();
-      everySecond(player, test ? 2 : 20, (left) => void (left % 2 === 0 && left < 20 && spin()));
+      // The timer's first step runs now, with left = seconds: skip it, or the test's 2 seconds spin twice at once
+      // and the two turns can add up to almost no turn at all.
+      const seconds = test ? 2 : 20;
+      everySecond(player, seconds, (left) => void (left % 2 === 0 && left < seconds && spin()));
     },
   },
   {
