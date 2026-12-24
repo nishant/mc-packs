@@ -65,14 +65,27 @@ export default async function (t) {
     p.teleport({ x: spot.x + 0.5, y: area.top.location.y + 1, z: spot.z + 20.5 });
     // The pack checks every second; once it starts, the search reads 300 blocks a second for several seconds.
     await t.wait(20 + delays[k]);
-    const early = t.messages(p, { since }).some((m) => /grows warm|ink shifts|washed up/i.test(m.plain));
     // Loaded land, then the player actually away, and only then the land unloads: the search must not end up moving the treasure.
     p.teleport({ x: home.x + 0.5, y: home.y, z: home.z + 0.5 });
     await t.wait(1);
     await t.waitUntil(() => Math.hypot(p.location.x - spot.x, p.location.z - spot.z) > 200, { timeout: 40, message: "the player is away from the spot" });
     t.server(`/tickingarea remove ${area.name}`);
+    // Until the ticking area's land has actually unloaded, the search (every read within legRadius 30 of the spot,
+    // inside the area) still reads loaded land, so it can end there for real and move a treasure that lies in water:
+    // that is settled, not left mid-search. Wait for the unload (a precondition), and count only what ends after it.
+    const gone = await t.waitUntil(() => {
+      try {
+        const b = dim.getBlock({ x: spot.x, y: area.top.location.y, z: spot.z });
+        if (b) void b.typeId; // throws while loaded but no longer ticking
+        return b ? undefined : t.tick;
+      } catch {
+        return t.tick;
+      }
+    }, { timeout: 400, message: `the land at ${spot.x}, ${spot.z} unloads` });
+    await t.wait(2); // a message sent in the unload's tick is relayed by then
+    const early = t.messages(p, { since }).some((m) => m.tick <= gone && /grows warm|ink shifts|washed up/i.test(m.plain));
     if (early) {
-      t.log(`  ${spot.x}, ${spot.z}: settled before the player left (delay ${delays[k]})`);
+      t.log(`  ${spot.x}, ${spot.z}: settled before its land unloaded (delay ${delays[k]})`);
       continue;
     }
     tried++;
