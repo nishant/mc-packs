@@ -19,6 +19,16 @@ import { fileURLToPath } from "node:url";
 import { compare, markdown, sideOf, spreadOf } from "./perf-compare.mjs";
 
 /**
+ * Whether a soak, bundle or listener pair turns the run red. A regression is the bars catching noise, not red, when the
+ * base is the head (--aa) or when the two trees run the same packs and harness (--same-packs: a dependency bump such as
+ * @nish/ui, or a docs or workflow change, where both sides share one node_modules); a failed or invalid soak always is.
+ * @param {{ status: string }} result perf-compare's compare() result @param {{ aa?: boolean, samePacks?: boolean }} o
+ */
+export function pairRed(result, o) {
+  return result.status !== "ok" && !((o.aa || o.samePacks) && result.status === "regression");
+}
+
+/**
  * Memory figures from "epochSeconds kB" lines: start, 10 minutes in, end, max (MB) and growth from 10 minutes.
  * @param {string} text
  */
@@ -277,9 +287,10 @@ const json = (/** @type {string} */ f) => {
 };
 
 function main() {
-  const { values: a } = parseArgs({ options: { dir: { type: "string" }, base: { type: "string", default: "" }, head: { type: "string", default: "" }, run: { type: "string", default: "" }, out: { type: "string", default: "report.md" }, times: { type: "string" }, matrix: { type: "string" }, span: { type: "string", default: "" }, "base-from": { type: "string", default: "" }, history: { type: "string" }, aa: { type: "boolean", default: false }, pin: { type: "boolean", default: false } } });
+  const { values: a } = parseArgs({ options: { dir: { type: "string" }, base: { type: "string", default: "" }, head: { type: "string", default: "" }, run: { type: "string", default: "" }, out: { type: "string", default: "report.md" }, times: { type: "string" }, matrix: { type: "string" }, span: { type: "string", default: "" }, "base-from": { type: "string", default: "" }, history: { type: "string" }, aa: { type: "boolean", default: false }, "same-packs": { type: "boolean", default: false }, pin: { type: "boolean", default: false } } });
   // --history: A/A spreads and the pinned drift baseline (read, then written back with this run's); --aa: this run's
-  // base is its head, so every pair is noise and its differences become the A/A spread; --pin: re-pin the baseline here.
+  // base is its head, so every pair is noise and its differences become the A/A spread; --pin: re-pin the baseline here;
+  // --same-packs: packs/, tools/ and types/ match between base and head, so a regression is noise (not stored as a spread).
   const history = a.history ? json(a.history) : null;
   /** @type {Record<string, any>} */
   const spreads = {};
@@ -289,7 +300,7 @@ function main() {
   const jobs = fs.existsSync(dir) ? fs.readdirSync(dir).filter((d) => d.startsWith("validate-")).sort() : [];
   const span = Number(a.span);
   const spanText = Number.isFinite(span) && span > 0 ? ` The pair spans ${span} commit${span === 1 ? "" : "s"} on master's first-parent line${span > 1 ? " (merges whose own validation was canceled are included)" : ""}.` : "";
-  const L = [`## ${a.aa ? "A/A validation" : "Validation"} ${a.head.slice(0, 7)}`, "", ...(a.aa ? ["An A/A run: the base is the head itself, so every difference below is noise. Its spreads are printed next to every later comparison of the same job.", ""] : []), `Base ${a.base.slice(0, 7) || "?"}${a["base-from"] ? ` (${a["base-from"]})` : ""} vs head ${a.head.slice(0, 7) || "?"}, each pair back to back on one runner.${spanText}${a.run ? ` [Run](${a.run})` : ""}`, ""];
+  const L = [`## ${a.aa ? "A/A validation" : "Validation"} ${a.head.slice(0, 7)}`, "", ...(a.aa ? ["An A/A run: the base is the head itself, so every difference below is noise. Its spreads are printed next to every later comparison of the same job.", ""] : []), ...(!a.aa && a["same-packs"] ? ["The base and the head run the same packs and harness (packs/, tools/ and types/ match), so a regression below is noise, not red.", ""] : []), `Base ${a.base.slice(0, 7) || "?"}${a["base-from"] ? ` (${a["base-from"]})` : ""} vs head ${a.head.slice(0, 7) || "?"}, each pair back to back on one runner.${spanText}${a.run ? ` [Run](${a.run})` : ""}`, ""];
   let red = false;
   const suites = [];
   // The plan's matrix (--matrix, its JSON): a job that uploaded nothing is named, and a missing suite shard counts as a failure.
@@ -351,8 +362,8 @@ function main() {
       const b = sideOf(bases, count), h = sideOf(heads, count);
       const result = compare(b, h);
       const key = `${name}/${count}`;
-      // An A/A regression is the bars catching noise (said in the text, not red); a failed or invalid soak is red.
-      if (result.status !== "ok" && !(a.aa && result.status === "regression")) red = true;
+      // An A/A or same-packs regression is the bars catching noise (said in the text, not red); a failed or invalid soak is red.
+      if (pairRed(result, { aa: a.aa, samePacks: a["same-packs"] })) red = true;
       if (a.aa) spreads[key] = spreadOf(result);
       if (h.valid) headFigures[key] = { bundle: h.bundle, cpu: h.cpu, packs: Object.fromEntries([...h.packs].map(([k, v]) => [k, Math.round(v * 1e4) / 1e4])) };
       L.push(markdown(count, b, h, result, 15, a.history ? history?.aa?.[key] ?? null : undefined).replace(/^### /, `### ${name}, `), "");
